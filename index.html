@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>সুনামগঞ্জ কাঁচা বাজার — অ্যাডমিন</title>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,sans-serif;margin:0;background:#f4f7f5;color:#17231b}
+header{background:#16834a;color:white;padding:18px 22px}main{max-width:1000px;margin:20px auto;padding:0 14px}
+.card{background:white;border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 2px 12px #163b2010}
+input,select,button{font:inherit;padding:10px;border:1px solid #ccd8cf;border-radius:8px;margin:4px 0;max-width:100%}
+button{background:#16834a;color:white;border:0;cursor:pointer}button.secondary{background:#52645a}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row input{flex:1;min-width:130px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:9px;border-bottom:1px solid #e6ece8;vertical-align:top}
+.small{color:#5d6c62;font-size:13px}.hidden{display:none}.pill{background:#e8f5ed;color:#12683b;border-radius:30px;padding:4px 9px}
+</style>
+</head>
+<body>
+<header><h2>🧺 সুনামগঞ্জ কাঁচা বাজার</h2><div>অ্যাডমিন প্যানেল</div></header>
+<main>
+<section class="card" id="login">
+<h3>অ্যাডমিন লগইন</h3>
+<div class="row"><input id="api" value="http://localhost:8080" aria-label="API URL" placeholder="API URL"></div>
+<div class="row"><input id="username" placeholder="Username"><input id="password" type="password" placeholder="Password"><button onclick="login()">লগইন</button></div>
+<p class="small">প্রথমবার অ্যাডমিন তৈরির জন্য backend README অনুসরণ করুন।</p>
+<p id="loginMsg"></p>
+</section>
+<section id="dashboard" class="hidden">
+<div class="card row"><strong>অ্যাডমিন ড্যাশবোর্ড</strong><span class="pill">সুনামগঞ্জ শহর</span><button class="secondary" onclick="logout()">লগআউট</button></div>
+<div class="card"><h3>নতুন পণ্য যোগ করুন</h3>
+<div class="row"><input id="pname" placeholder="পণ্যের নাম"><input id="pcat" placeholder="ক্যাটাগরি"><input id="punit" placeholder="একক (কেজি/ডজন)"><input id="pprice" type="number" placeholder="দাম"><input id="pemoji" placeholder="ইমোজি" value="🛒"><button onclick="addProduct()">যোগ করুন</button></div>
+<div id="products"></div></div>
+<div class="card"><h3>ডেলিভারি এলাকা ও চার্জ</h3><p class="small">এলাকা অনুযায়ী চার্জ নির্ধারণ করুন। ৫০০ টাকা বা বেশি পণ্যমূল্যে API স্বয়ংক্রিয়ভাবে ডেলিভারি ফি শূন্য রাখে।</p>
+<div class="row"><input id="zname" placeholder="এলাকার নাম"><input id="zfee" type="number" placeholder="চার্জ (টাকা)"><button onclick="addZone()">এলাকা যোগ করুন</button></div><div id="zones"></div></div>
+<div class="card"><h3>সাম্প্রতিক অর্ডার</h3><div id="orders"></div></div>
+</section>
+</main>
+<script>
+let token='';
+const api=()=>document.getElementById('api').value.replace(/\/$/,'');
+async function req(path,opts={}) {
+ const r=await fetch(api()+path,{...opts,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(opts.headers||{})}});
+ const data=await r.json().catch(()=>({}));
+ if(!r.ok) throw new Error(data.error||'Request failed'); return data;
+}
+async function login(){try{const d=await req('/api/admin/login',{method:'POST',body:JSON.stringify({username:username.value,password:password.value})});token=d.token;document.getElementById('login').classList.add('hidden');document.getElementById('dashboard').classList.remove('hidden');await refresh();}catch(e){loginMsg.textContent=e.message;}}
+function logout(){token='';location.reload();}
+async function refresh(){await Promise.all([loadProducts(),loadZones(),loadOrders()]);}
+async function loadProducts(){const a=await req('/api/admin/products');products.innerHTML='<table><tr><th>পণ্য</th><th>ক্যাটাগরি</th><th>দাম</th><th>অবস্থা</th></tr>'+a.map(p=>`<tr><td>${esc(p.emoji)} ${esc(p.name)}</td><td>${esc(p.category)}</td><td>৳${p.price}/${esc(p.unit)}</td><td>${p.active?'সক্রিয়':'বন্ধ'}</td></tr>`).join('')+'</table>';}
+async function addProduct(){try{await req('/api/admin/products',{method:'POST',body:JSON.stringify({name:pname.value,category:pcat.value,unit:punit.value,price:Number(pprice.value),emoji:pemoji.value})});pname.value=pcat.value=punit.value=pprice.value='';await loadProducts();}catch(e){alert(e.message)}}
+async function loadZones(){const a=await req('/api/admin/zones');zones.innerHTML='<table><tr><th>এলাকা</th><th>চার্জ</th><th>অবস্থা</th></tr>'+a.map(z=>`<tr><td>${esc(z.name)}</td><td>৳${z.fee}</td><td>${z.active?'সক্রিয়':'বন্ধ'}</td></tr>`).join('')+'</table>';}
+async function addZone(){try{await req('/api/admin/zones',{method:'POST',body:JSON.stringify({name:zname.value,fee:Number(zfee.value)})});zname.value=zfee.value='';await loadZones();}catch(e){alert(e.message)}}
+async function loadOrders(){const a=await req('/api/admin/orders');orders.innerHTML=a.length?'<table><tr><th>অর্ডার</th><th>কাস্টমার</th><th>মোট</th><th>পেমেন্ট</th><th>স্ট্যাটাস</th></tr>'+a.map(o=>`<tr><td>#${o.id}<br><span class="small">${esc(o.created_at)}</span></td><td>${esc(o.customer_name)}<br>${esc(o.phone)}<br>${esc(o.address)}</td><td>৳${o.total}<br><span class="small">ডেলিভারি ৳${o.delivery_fee}</span></td><td>${esc(o.payment_method)}<br>${esc(o.payment_status)}</td><td><select onchange="setStatus(${o.id},this.value)">${['new','confirmed','packing','out_for_delivery','delivered','cancelled'].map(s=>`<option value="${s}" ${o.order_status===s?'selected':''}>${s}</option>`).join('')}</select></td></tr>`).join('')+'</table>':'এখনো কোনো অর্ডার নেই।';}
+async function setStatus(id,status){try{await req('/api/admin/orders/'+id+'/status',{method:'PATCH',body:JSON.stringify({status})});}catch(e){alert(e.message)}}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+</script>
+</body></html>
