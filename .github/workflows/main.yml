@@ -25,7 +25,7 @@ jobs:
           channel: 'stable'
 
       - name: Create Android files if missing
-        run: flutter create --platforms=android .
+        run: flutter create --platforms=android --project-name sunamganj_kacha_bazar .
 
       - name: Get dependencies
         run: flutter pub get
@@ -38,3 +38,4 @@ jobs:
         with:
           name: sunamganj-kacha-bazar-app
           path: build/app/outputs/flutter-apk/app-release.apk
+
